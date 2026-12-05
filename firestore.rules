@@ -1,0 +1,256 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'arnoldmbimbi@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'affiches',
+        'logos',
+        'identites-visuelles',
+        'flyers',
+        'cartes-de-visite',
+        'reseaux-sociaux',
+        'brochures',
+        'videos'
+      ];
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'name',
+        'category',
+        'descFr',
+        'descEn',
+        'image',
+        'published',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name',
+        'category',
+        'descFr',
+        'descEn',
+        'image',
+        'client',
+        'date',
+        'published',
+        'featured',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.category is string && isValidCategory(data.category)
+      && data.descFr is string && data.descFr.size() <= 1000
+      && data.descEn is string && data.descEn.size() <= 1000
+      && data.image is string && data.image.size() >= 1 && data.image.size() <= 450000
+      && (!('client' in data) || (data.client is string && data.client.size() <= 120))
+      && (!('date' in data) || (data.date is string && data.date.size() <= 20))
+      && data.published is bool
+      && (!('featured' in data) || data.featured is bool)
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'founderName',
+        'sloganFr',
+        'sloganEn',
+        'email',
+        'whatsapp',
+        'parcours',
+        'socials',
+        'updatedBy',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'founderName',
+        'sloganFr',
+        'sloganEn',
+        'email',
+        'whatsapp',
+        'location',
+        'parcours',
+        'socials',
+        'updatedBy',
+        'updatedAt'
+      ])
+      && data.founderName is string && data.founderName.size() >= 2 && data.founderName.size() <= 100
+      && data.sloganFr is string && data.sloganFr.size() >= 2 && data.sloganFr.size() <= 200
+      && data.sloganEn is string && data.sloganEn.size() >= 2 && data.sloganEn.size() <= 200
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 150
+      && data.whatsapp is string && data.whatsapp.size() >= 6 && data.whatsapp.size() <= 30
+      && (!('location' in data) || (data.location is string && data.location.size() <= 100))
+      && data.parcours is list && data.parcours.size() <= 15
+      && (data.parcours.size() == 0 || data.parcours[0] is map)
+      && data.socials is list && data.socials.size() <= 10
+      && (data.socials.size() == 0 || data.socials[0] is map)
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll([
+        'name',
+        'email',
+        'subject',
+        'message',
+        'status',
+        'lang',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'name',
+        'email',
+        'subject',
+        'message',
+        'status',
+        'lang',
+        'createdAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 150
+      && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 200
+      && data.message is string && data.message.size() >= 10 && data.message.size() <= 4000
+      && data.status is string && data.status in ['new', 'read', 'archived']
+      && data.lang is string && data.lang in ['fr', 'en']
+      && data.createdAt is timestamp;
+    }
+
+    // Connection test document for startup validation
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Portfolio projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrappedAdmin();
+
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'descFr',
+          'descEn',
+          'image',
+          'client',
+          'date',
+          'published',
+          'featured',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Site settings singleton
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list: if false;
+
+      allow create: if isValidId(settingId)
+        && settingId == 'site'
+        && isAdmin()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId)
+        && settingId == 'site'
+        && isAdmin()
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'founderName',
+          'sloganFr',
+          'sloganEn',
+          'email',
+          'whatsapp',
+          'location',
+          'parcours',
+          'socials',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Contact messages (PII isolated)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidContactMessage(incoming())
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().subject == existing().subject
+        && incoming().message == existing().message
+        && incoming().lang == existing().lang
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

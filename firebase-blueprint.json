@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A portfolio work item created by Arnold MBIMBI (ACM Creative Évolution).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Project title."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "affiches",
+            "logos",
+            "identites-visuelles",
+            "flyers",
+            "cartes-de-visite",
+            "reseaux-sociaux",
+            "brochures",
+            "videos"
+          ],
+          "description": "Portfolio category slug."
+        },
+        "descFr": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "French description of the project."
+        },
+        "descEn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "English description of the project."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000,
+          "description": "Image path, HTTPS URL, or compressed data URI."
+        },
+        "client": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional client or brand name."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "pattern": "^(\\d{4}(-\\d{2}(-\\d{2})?)?)?$",
+          "description": "Project year or ISO date string."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the project is publicly visible."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the project is highlighted in the masonry grid."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "descFr",
+        "descEn",
+        "image",
+        "published",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global portfolio settings, founder info, contact channels, and career parcours.",
+      "type": "object",
+      "properties": {
+        "founderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Founder full display name."
+        },
+        "sloganFr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "French brand slogan."
+        },
+        "sloganEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "English brand slogan."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150,
+          "description": "Public contact email."
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[0-9+\\s\\-]+$",
+          "description": "WhatsApp phone number."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "City / Country."
+        },
+        "parcours": {
+          "type": "array",
+          "description": "Ordered career milestones (max 15)."
+        },
+        "socials": {
+          "type": "array",
+          "description": "External social media links (max 10)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who updated settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "founderName",
+        "sloganFr",
+        "sloganEn",
+        "email",
+        "whatsapp",
+        "parcours",
+        "socials",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private inquiry submitted by a portfolio visitor via the contact form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Sender full name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150,
+          "description": "Sender email address."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Project inquiry subject."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000,
+          "description": "Detailed project message."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "archived"],
+          "description": "Inbox triage status."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["fr", "en"],
+          "description": "Language active when submitted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server submission timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "subject",
+        "message",
+        "status",
+        "lang",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Portfolio projects; published projects are publicly readable, drafts and writes restricted to admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Site-wide public portfolio configuration at settings/site."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Visitor contact inquiries; write-only for visitors, read/manage restricted to admin."
+    }
+  }
+}
